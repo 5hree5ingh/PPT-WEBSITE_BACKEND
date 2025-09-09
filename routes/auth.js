@@ -102,9 +102,9 @@ router.post('/verify-otp', async (req, res) => {
       return res.status(400).json({ message: 'OTP has expired' });
     }
 
-    // Update user as verified
+    // Update user as verified and set email_verified = true
     await pool.query(
-      'UPDATE users SET is_verified = true, verified_email = true, otp = NULL, otp_expires_at = NULL WHERE id = $1',
+      'UPDATE users SET email_verified = true, verified_email = true, otp = NULL, otp_expires_at = NULL WHERE id = $1',
       [user.id]
     );
 
@@ -127,7 +127,7 @@ router.post('/login', async (req, res) => {
 
     // Find user
     const result = await pool.query(
-      'SELECT id, email, discord_username, password_hash, is_verified FROM users WHERE email = $1',
+      'SELECT id, email, discord_username, password_hash, email_verified FROM users WHERE email = $1',
       [email.toLowerCase()]
     );
 
@@ -137,7 +137,7 @@ router.post('/login', async (req, res) => {
 
     const user = result.rows[0];
 
-    if (!user.is_verified) {
+    if (!user.email_verified) {
       return res.status(400).json({ message: 'Please verify your email first' });
     }
 
@@ -183,7 +183,7 @@ router.post('/resend-otp', async (req, res) => {
 
     // Find user
     const result = await pool.query(
-      'SELECT id, is_verified FROM users WHERE email = $1',
+      'SELECT id, email_verified FROM users WHERE email = $1',
       [email.toLowerCase()]
     );
 
@@ -193,7 +193,7 @@ router.post('/resend-otp', async (req, res) => {
 
     const user = result.rows[0];
 
-    if (user.is_verified) {
+    if (user.email_verified) {
       return res.status(400).json({ message: 'User is already verified' });
     }
 
@@ -229,7 +229,7 @@ router.get('/profile', authenticateToken, async (req, res) => {
     const userId = req.user.userId;
 
     const result = await pool.query(
-      'SELECT id, email, discord_username, created_at, verified_email, sk_stats_uploaded, tournament_registered FROM users WHERE id = $1',
+      'SELECT id, email, discord_username, google_id, google_name, google_picture, created_at, email_verified, discord_verified, sk_stats_verified, tournament_registered FROM users WHERE id = $1',
       [userId]
     );
 
@@ -258,27 +258,33 @@ router.post('/google-login', async (req, res) => {
 
     // Check if user already exists
     const existingUser = await pool.query(
-      'SELECT id, email, discord_username, is_verified FROM users WHERE email = $1',
+      'SELECT id, email, discord_username, email_verified FROM users WHERE email = $1',
       [email.toLowerCase()]
     );
 
     let user;
 
     if (existingUser.rows.length > 0) {
-      // User exists, update their verification status if needed
+      // User exists, update their verification status and Google info if needed
       user = existingUser.rows[0];
-      if (!user.is_verified) {
+      if (!user.email_verified) {
         await pool.query(
-          'UPDATE users SET is_verified = TRUE, verified_email = TRUE WHERE id = $1',
-          [user.id]
+          'UPDATE users SET email_verified = TRUE, verified_email = TRUE, google_id = $1, google_name = $2, google_picture = $3 WHERE id = $4',
+          [googleId, name, picture, user.id]
         );
-        user.is_verified = true;
+        user.email_verified = true;
+      } else {
+        // Update Google info even if already verified
+        await pool.query(
+          'UPDATE users SET google_id = $1, google_name = $2, google_picture = $3 WHERE id = $4',
+          [googleId, name, picture, user.id]
+        );
       }
     } else {
       // Create new user
       const newUser = await pool.query(
-        'INSERT INTO users (email, google_name, password_hash, is_verified, verified_email) VALUES ($1, $2, $3, TRUE, TRUE) RETURNING id, email, google_name',
-        [email.toLowerCase(), name || 'Google User', 'google_oauth_password'] // Using a placeholder password
+        'INSERT INTO users (email, google_name, password_hash, email_verified, verified_email, google_id, google_picture) VALUES ($1, $2, $3, TRUE, TRUE, $4, $5) RETURNING id, email, google_name',
+        [email.toLowerCase(), name || 'Google User', 'google_oauth_password', googleId, picture] // Using a placeholder password
       );
       user = newUser.rows[0];
     }
@@ -319,9 +325,9 @@ router.post('/update-discord-username', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'Discord username is required' });
     }
 
-    // Update user's Discord username
+    // Update user's Discord username and set discord_verified = true
     const result = await pool.query(
-      'UPDATE users SET discord_username = $1 WHERE id = $2 RETURNING id, email, discord_username, google_name',
+      'UPDATE users SET discord_username = $1, discord_verified = TRUE WHERE id = $2 RETURNING id, email, discord_username, google_name',
       [discordUsername.trim(), userId]
     );
 

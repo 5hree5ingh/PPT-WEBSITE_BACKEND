@@ -68,9 +68,9 @@ router.post('/save', authenticateToken, async (req, res) => {
       );
     }
 
-    // Update user's sk_stats_uploaded flag
+    // Update user's sk_stats_verified flag
     await pool.query(
-      'UPDATE users SET sk_stats_uploaded = TRUE WHERE id = $1',
+      'UPDATE users SET sk_stats_verified = TRUE WHERE id = $1',
       [userId]
     );
 

@@ -2,11 +2,17 @@
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255),
     discord_username VARCHAR(255),
-    is_verified BOOLEAN DEFAULT FALSE,
     otp VARCHAR(6),
     otp_expires_at TIMESTAMP,
+    google_id VARCHAR(255) UNIQUE,
+    google_name VARCHAR(255),
+    google_picture TEXT,
+    email_verified BOOLEAN DEFAULT FALSE,
+    discord_verified BOOLEAN DEFAULT FALSE,
+    sk_stats_verified BOOLEAN DEFAULT FALSE,
+    registration_completed BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
